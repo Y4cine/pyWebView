@@ -15,6 +15,25 @@ class Api:
     def ping(self) -> str:
         return "pong"
 
+    def list_snippets(self) -> list[dict[str, object]]:
+        snippets_dir = Path(__file__).parent / "snippets"
+        if not snippets_dir.exists():
+            return []
+
+        items: list[dict[str, object]] = []
+        for file_path in sorted(snippets_dir.glob("*.json")):
+            try:
+                raw = json.loads(file_path.read_text(encoding="utf-8"))
+                name = raw.get("name", file_path.stem)
+                blocks = raw.get("blocks", [])
+                if not isinstance(name, str) or not isinstance(blocks, list):
+                    continue
+                items.append({"name": name, "blocks": blocks})
+            except Exception:
+                continue
+
+        return items
+
     def _normalize_json(self, data: object) -> str:
         if isinstance(data, str):
             parsed = json.loads(data)
