@@ -78,6 +78,53 @@ class Api:
             parsed = data
         return json.dumps(parsed, ensure_ascii=False, indent=2)
 
+    def _review_file(self) -> Path:
+        return Path(__file__).parent / "review.json"
+
+    def _load_review_map(self) -> dict[str, list[str]]:
+        file_path = self._review_file()
+        if not file_path.exists():
+            return {}
+
+        raw = json.loads(file_path.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            return {}
+
+        result: dict[str, list[str]] = {}
+        for key, value in raw.items():
+            if not isinstance(key, str) or not isinstance(value, list):
+                continue
+            comments = [item for item in value if isinstance(item, str)]
+            result[key] = comments
+        return result
+
+    def get_review_comments(self) -> dict[str, list[str]]:
+        try:
+            return self._load_review_map()
+        except Exception:
+            return {}
+
+    def add_review_comment(self, block_id: str, comment: str) -> dict[str, object]:
+        if not isinstance(block_id, str) or not block_id:
+            return {"ok": False, "status": "Ungültige Block-ID"}
+        if not isinstance(comment, str) or not comment.strip():
+            return {"ok": False, "status": "Kommentar leer"}
+
+        try:
+            reviews = self._load_review_map()
+            reviews.setdefault(block_id, []).append(comment.strip())
+            self._review_file().write_text(
+                json.dumps(reviews, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+            return {
+                "ok": True,
+                "status": "Kommentar gespeichert",
+                "count": len(reviews[block_id]),
+            }
+        except Exception as exc:
+            return {"ok": False, "status": f"Kommentar speichern fehlgeschlagen: {exc}"}
+
     def open_file(self) -> dict[str, object]:
         if self.window is None:
             return {"ok": False, "status": "Fenster nicht bereit", "data": "", "path": ""}

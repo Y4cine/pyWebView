@@ -16,6 +16,7 @@
       <button id="open-btn" type="button">Open</button>
       <button id="save-btn" type="button">Save</button>
       <button id="save-as-btn" type="button">Save As</button>
+      <button id="review-toggle-btn" type="button">Review: Off</button>
       <button id="add-image-btn" type="button">Add image</button>
       <select id="snippet-select"></select>
       <button id="insert-snippet-btn" type="button">Insert</button>
@@ -28,8 +29,15 @@
       const pingResultElement = document.getElementById('ping-result');
       const statusElement = document.getElementById('status');
       const snippetSelectElement = document.getElementById('snippet-select');
+      const reviewToggleButton = document.getElementById('review-toggle-btn');
+      const saveButton = document.getElementById('save-btn');
+      const saveAsButton = document.getElementById('save-as-btn');
+      const addImageButton = document.getElementById('add-image-btn');
+      const insertSnippetButton = document.getElementById('insert-snippet-btn');
       let editor = null;
       let snippets = [];
+      let reviewMode = false;
+      let reviewComments = {};
 
       const emptyDocument = {
         blocks: []
@@ -48,10 +56,15 @@
         }
       }
 
-      async function initEditor(initialData) {
+      async function initEditor(initialData, isReadOnly) {
+        if (editor && typeof editor.destroy === 'function') {
+          editor.destroy();
+        }
+
         editor = new EditorJS({
           holder: 'editorjs',
           data: initialData,
+          readOnly: isReadOnly,
           tools: {
             header: Header,
             image: SimpleImage
@@ -127,12 +140,20 @@
       }
 
       async function saveFile() {
+        if (reviewMode) {
+          setStatus('Review Mode aktiv: Content-Änderung gesperrt');
+          return;
+        }
         const data = await getEditorData();
         const response = await window.pywebview.api.save_file(data);
         setStatus(response.status || 'Save ohne Status');
       }
 
       async function saveFileAs() {
+        if (reviewMode) {
+          setStatus('Review Mode aktiv: Content-Änderung gesperrt');
+          return;
+        }
         const data = await getEditorData();
         const response = await window.pywebview.api.save_file_as(data);
         setStatus(response.status || 'Save As ohne Status');
@@ -163,6 +184,10 @@
       }
 
       async function insertSnippet() {
+        if (reviewMode) {
+          setStatus('Review Mode aktiv: Content-Änderung gesperrt');
+          return;
+        }
         const selected = snippetSelectElement.value;
         if (selected === '') {
           setStatus('Bitte Snippet wählen');
@@ -185,6 +210,10 @@
       }
 
       async function addImage() {
+        if (reviewMode) {
+          setStatus('Review Mode aktiv: Content-Änderung gesperrt');
+          return;
+        }
         const response = await window.pywebview.api.pick_file();
         setStatus(response.status || 'Bildimport ohne Status');
         if (!response.ok || !response.url) {
@@ -207,18 +236,84 @@
         await editor.render(merged);
       }
 
+      function setReviewUi() {
+        reviewToggleButton.textContent = reviewMode ? 'Review: On' : 'Review: Off';
+        saveButton.disabled = reviewMode;
+        saveAsButton.disabled = reviewMode;
+        addImageButton.disabled = reviewMode;
+        insertSnippetButton.disabled = reviewMode;
+      }
+
+      async function loadReviewComments() {
+        const loaded = await window.pywebview.api.get_review_comments();
+        reviewComments = loaded && typeof loaded === 'object' ? loaded : {};
+      }
+
+      async function toggleReviewMode() {
+        const current = normalizeEditorData(await getEditorData());
+        reviewMode = !reviewMode;
+        await initEditor(current, reviewMode);
+        setReviewUi();
+        setStatus(reviewMode ? 'Review Mode aktiv' : 'Review Mode deaktiviert');
+      }
+
+      function getClickedBlockIndex(target) {
+        const blockElement = target.closest('.ce-block');
+        if (!blockElement) {
+          return -1;
+        }
+        const allBlocks = Array.from(document.querySelectorAll('#editorjs .ce-block'));
+        return allBlocks.indexOf(blockElement);
+      }
+
+      async function handleEditorClick(event) {
+        if (!reviewMode) {
+          return;
+        }
+
+        const index = getClickedBlockIndex(event.target);
+        if (index < 0) {
+          return;
+        }
+
+        const data = normalizeEditorData(await getEditorData());
+        const block = data.blocks[index];
+        if (!block || typeof block !== 'object') {
+          return;
+        }
+
+        const blockId = typeof block.id === 'string' && block.id ? block.id : `index-${index}`;
+        const comment = window.prompt(`Kommentar für ${blockId}`);
+        if (!comment || !comment.trim()) {
+          return;
+        }
+
+        const response = await window.pywebview.api.add_review_comment(blockId, comment.trim());
+        if (response.ok) {
+          if (!Array.isArray(reviewComments[blockId])) {
+            reviewComments[blockId] = [];
+          }
+          reviewComments[blockId].push(comment.trim());
+        }
+        setStatus(response.status || 'Kommentar ohne Status');
+      }
+
       function bindUi() {
         document.getElementById('open-btn').addEventListener('click', openFile);
         document.getElementById('save-btn').addEventListener('click', saveFile);
         document.getElementById('save-as-btn').addEventListener('click', saveFileAs);
+        document.getElementById('review-toggle-btn').addEventListener('click', toggleReviewMode);
         document.getElementById('add-image-btn').addEventListener('click', addImage);
         document.getElementById('insert-snippet-btn').addEventListener('click', insertSnippet);
+        document.getElementById('editorjs').addEventListener('click', handleEditorClick);
       }
 
       async function onReady() {
-        await initEditor(emptyDocument);
+        await initEditor(emptyDocument, false);
         await loadSnippets();
+        await loadReviewComments();
         bindUi();
+        setReviewUi();
         callPing();
         setStatus('bereit');
       }
