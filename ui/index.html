@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>pyWebView Skeleton</title>
+    <script src="https://cdn.jsdelivr.net/npm/@editorjs/editorjs@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@editorjs/header@latest"></script>
   </head>
   <body>
     <h1>Hello FS</h1>
@@ -16,14 +18,16 @@
     </div>
 
     <p id="status">Status: bereit</p>
-    <textarea id="json-editor" rows="18" cols="80">{
-  "hello": "fs"
-}</textarea>
+    <div id="editorjs"></div>
 
     <script>
       const pingResultElement = document.getElementById('ping-result');
       const statusElement = document.getElementById('status');
-      const editorElement = document.getElementById('json-editor');
+      let editor = null;
+
+      const emptyDocument = {
+        blocks: []
+      };
 
       function setStatus(text) {
         statusElement.textContent = `Status: ${text}`;
@@ -38,21 +42,58 @@
         }
       }
 
+      async function initEditor(initialData) {
+        editor = new EditorJS({
+          holder: 'editorjs',
+          data: initialData,
+          tools: {
+            header: Header
+          }
+        });
+        await editor.isReady;
+      }
+
+      async function getEditorData() {
+        if (!editor) {
+          return emptyDocument;
+        }
+        return editor.save();
+      }
+
+      function normalizeEditorData(data) {
+        if (!data || typeof data !== 'object') {
+          return emptyDocument;
+        }
+        if (!Array.isArray(data.blocks)) {
+          return emptyDocument;
+        }
+        return data;
+      }
+
       async function openFile() {
         const response = await window.pywebview.api.open_file();
         setStatus(response.status || 'Open ohne Status');
-        if (response.ok) {
-          editorElement.value = response.data || '';
+        if (!response.ok) {
+          return;
+        }
+
+        try {
+          const parsed = JSON.parse(response.data || '{}');
+          await editor.render(normalizeEditorData(parsed));
+        } catch (error) {
+          setStatus(`Open-Render fehlgeschlagen: ${String(error)}`);
         }
       }
 
       async function saveFile() {
-        const response = await window.pywebview.api.save_file(editorElement.value);
+        const data = await getEditorData();
+        const response = await window.pywebview.api.save_file(data);
         setStatus(response.status || 'Save ohne Status');
       }
 
       async function saveFileAs() {
-        const response = await window.pywebview.api.save_file_as(editorElement.value);
+        const data = await getEditorData();
+        const response = await window.pywebview.api.save_file_as(data);
         setStatus(response.status || 'Save As ohne Status');
       }
 
@@ -62,7 +103,8 @@
         document.getElementById('save-as-btn').addEventListener('click', saveFileAs);
       }
 
-      function onReady() {
+      async function onReady() {
+        await initEditor(emptyDocument);
         bindUi();
         callPing();
         setStatus('bereit');
