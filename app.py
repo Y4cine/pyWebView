@@ -3,6 +3,8 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import shutil
+from uuid import uuid4
 
 import webview
 
@@ -33,6 +35,41 @@ class Api:
                 continue
 
         return items
+
+    def pick_file(self) -> dict[str, object]:
+        if self.window is None:
+            return {"ok": False, "status": "Fenster nicht bereit", "url": ""}
+
+        selection = self.window.create_file_dialog(
+            webview.OPEN_DIALOG,
+            allow_multiple=False,
+            file_types=("Images (*.png;*.jpg;*.jpeg;*.gif;*.webp;*.svg)", "All files (*.*)"),
+        )
+        if not selection:
+            return {"ok": False, "status": "Bildauswahl abgebrochen", "url": ""}
+
+        source = Path(selection[0])
+        assets_dir = Path(__file__).parent / "ui" / "assets"
+        assets_dir.mkdir(parents=True, exist_ok=True)
+
+        suffix = source.suffix.lower() or ".bin"
+        filename = f"{uuid4().hex}{suffix}"
+        destination = assets_dir / filename
+
+        try:
+            shutil.copy2(source, destination)
+            relative_url = f"assets/{filename}"
+            return {
+                "ok": True,
+                "status": "Bild importiert",
+                "url": relative_url,
+            }
+        except Exception as exc:
+            return {
+                "ok": False,
+                "status": f"Bildimport fehlgeschlagen: {exc}",
+                "url": "",
+            }
 
     def _normalize_json(self, data: object) -> str:
         if isinstance(data, str):

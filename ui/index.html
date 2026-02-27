@@ -6,6 +6,7 @@
     <title>pyWebView Skeleton</title>
     <script src="https://cdn.jsdelivr.net/npm/@editorjs/editorjs@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/@editorjs/header@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@editorjs/simple-image@latest"></script>
   </head>
   <body>
     <h1>Hello FS</h1>
@@ -15,6 +16,7 @@
       <button id="open-btn" type="button">Open</button>
       <button id="save-btn" type="button">Save</button>
       <button id="save-as-btn" type="button">Save As</button>
+      <button id="add-image-btn" type="button">Add image</button>
       <select id="snippet-select"></select>
       <button id="insert-snippet-btn" type="button">Insert</button>
     </div>
@@ -51,7 +53,8 @@
           holder: 'editorjs',
           data: initialData,
           tools: {
-            header: Header
+            header: Header,
+            image: SimpleImage
           }
         });
         await editor.isReady;
@@ -82,7 +85,30 @@
         if (!Array.isArray(data.blocks)) {
           return emptyDocument;
         }
-        return data;
+
+        const normalizedBlocks = data.blocks.map((block) => {
+          if (!block || typeof block !== 'object') {
+            return block;
+          }
+          if (block.type !== 'raw') {
+            return block;
+          }
+
+          const html = block.data && typeof block.data.html === 'string' ? block.data.html : '';
+          const match = html.match(/<img\s+[^>]*src=["']([^"']+)["'][^>]*>/i);
+          if (!match) {
+            return block;
+          }
+
+          return {
+            type: 'image',
+            data: {
+              url: match[1]
+            }
+          };
+        });
+
+        return { blocks: normalizedBlocks };
       }
 
       async function openFile() {
@@ -158,10 +184,34 @@
         setStatus(`Snippet eingefügt: ${snippet.name}`);
       }
 
+      async function addImage() {
+        const response = await window.pywebview.api.pick_file();
+        setStatus(response.status || 'Bildimport ohne Status');
+        if (!response.ok || !response.url) {
+          return;
+        }
+
+        const current = normalizeEditorData(await getEditorData());
+        const merged = {
+          blocks: [
+            ...current.blocks,
+            {
+              type: 'image',
+              data: {
+                url: response.url
+              }
+            }
+          ]
+        };
+
+        await editor.render(merged);
+      }
+
       function bindUi() {
         document.getElementById('open-btn').addEventListener('click', openFile);
         document.getElementById('save-btn').addEventListener('click', saveFile);
         document.getElementById('save-as-btn').addEventListener('click', saveFileAs);
+        document.getElementById('add-image-btn').addEventListener('click', addImage);
         document.getElementById('insert-snippet-btn').addEventListener('click', insertSnippet);
       }
 
