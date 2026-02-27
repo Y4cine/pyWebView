@@ -4,9 +4,39 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>pyWebView Skeleton</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/jquery.fancytree@2.38.5/dist/skin-lion/ui.fancytree.min.css" />
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jquery.fancytree@2.38.5/dist/jquery.fancytree-all-deps.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@editorjs/editorjs@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/@editorjs/header@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/@editorjs/simple-image@latest"></script>
+    <style>
+      #workspace {
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+      }
+
+      #outline {
+        width: 280px;
+        min-height: 240px;
+        border: 1px solid #d0d0d0;
+        padding: 8px;
+      }
+
+      #editorjs {
+        flex: 1;
+      }
+
+      .collapsed-heading {
+        opacity: 0.75;
+      }
+
+      .outline-placeholder {
+        display: none !important;
+      }
+    </style>
   </head>
   <body>
     <h1>Hello FS</h1>
@@ -23,7 +53,10 @@
     </div>
 
     <p id="status">Status: bereit</p>
-    <div id="editorjs"></div>
+    <div id="workspace">
+      <div id="outline"></div>
+      <div id="editorjs"></div>
+    </div>
 
     <script>
       const pingResultElement = document.getElementById('ping-result');
@@ -38,10 +71,232 @@
       let snippets = [];
       let reviewMode = false;
       let reviewComments = {};
+      let doc = { blocks: [] };
 
       const emptyDocument = {
         blocks: []
       };
+
+      function generateUuid() {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+          return window.crypto.randomUUID();
+        }
+        return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      }
+
+      function isHeadingBlock(block) {
+        return !!block && (block.type === 'header' || block.type === 'heading');
+      }
+
+      function ensureHeadingMetadata(blocks) {
+        for (const block of blocks) {
+          if (!isHeadingBlock(block)) {
+            continue;
+          }
+          if (!block.data || typeof block.data !== 'object') {
+            block.data = {};
+          }
+          if (typeof block.data._id !== 'string' || !block.data._id) {
+            block.data._id = generateUuid();
+          }
+          if (typeof block.data.collapsed !== 'boolean') {
+            block.data.collapsed = false;
+          }
+        }
+      }
+
+      function mergeHeadingState(savedBlocks, previousBlocks) {
+        const merged = savedBlocks.map((block, index) => {
+          if (!isHeadingBlock(block)) {
+            return block;
+          }
+          const prev = previousBlocks[index];
+          if (!block.data || typeof block.data !== 'object') {
+            block.data = {};
+          }
+          if (isHeadingBlock(prev) && prev.data && typeof prev.data === 'object') {
+            if ((typeof block.data._id !== 'string' || !block.data._id) && typeof prev.data._id === 'string') {
+              block.data._id = prev.data._id;
+            }
+            if (typeof block.data.collapsed !== 'boolean' && typeof prev.data.collapsed === 'boolean') {
+              block.data.collapsed = prev.data.collapsed;
+            }
+          }
+          return block;
+        });
+        ensureHeadingMetadata(merged);
+        return merged;
+      }
+
+      function setDocFromBlocks(blocks) {
+        doc = {
+          blocks: mergeHeadingState(cloneBlocks(blocks), doc.blocks || [])
+        };
+      }
+
+      async function syncDocFromEditor() {
+        const saved = normalizeEditorData(await getEditorData());
+        setDocFromBlocks(saved.blocks);
+      }
+
+      function buildOutline(blocks) {
+        const headings = [];
+
+        for (let index = 0; index < blocks.length; index += 1) {
+          const block = blocks[index];
+          if (!isHeadingBlock(block)) {
+            continue;
+          }
+
+          const data = block.data && typeof block.data === 'object' ? block.data : {};
+          const rawLevel = Number(data.level);
+          const level = Number.isFinite(rawLevel) && rawLevel >= 1 && rawLevel <= 6 ? rawLevel : 1;
+          const title = String(data.text || data.title || '(ohne Titel)');
+          const key = String(data._id);
+
+          let endIndex = blocks.length - 1;
+          for (let next = index + 1; next < blocks.length; next += 1) {
+            const nextBlock = blocks[next];
+            if (!isHeadingBlock(nextBlock)) {
+              continue;
+            }
+            const nextLevelRaw = Number(nextBlock.data && nextBlock.data.level);
+            const nextLevel = Number.isFinite(nextLevelRaw) && nextLevelRaw >= 1 && nextLevelRaw <= 6 ? nextLevelRaw : 1;
+            if (nextLevel <= level) {
+              endIndex = next - 1;
+              break;
+            }
+          }
+
+          headings.push({
+            title,
+            key,
+            level,
+            expanded: !(data.collapsed === true),
+            data: {
+              startIndex: index,
+              endIndex,
+              level,
+              key
+            },
+            children: []
+          });
+        }
+
+        const roots = [];
+        const stack = [];
+        for (const node of headings) {
+          while (stack.length > 0 && stack[stack.length - 1].level >= node.level) {
+            stack.pop();
+          }
+
+          if (stack.length === 0) {
+            roots.push(node);
+          } else {
+            stack[stack.length - 1].children.push(node);
+          }
+          stack.push(node);
+        }
+
+        return roots;
+      }
+
+      function buildTreeSource(outlineNodes) {
+        return outlineNodes.map((node) => {
+          const children = buildTreeSource(node.children || []);
+          const hasCollapsibleRange = node.data.endIndex > node.data.startIndex;
+
+          if (hasCollapsibleRange && children.length === 0) {
+            children.push({
+              title: '',
+              key: `${node.key}__placeholder`,
+              data: { placeholder: true },
+              extraClasses: 'outline-placeholder'
+            });
+          }
+
+          return {
+            title: node.title,
+            key: node.key,
+            expanded: node.expanded,
+            folder: hasCollapsibleRange,
+            data: node.data,
+            children
+          };
+        });
+      }
+
+      function flattenOutline(nodes, target = []) {
+        for (const node of nodes) {
+          target.push(node);
+          if (Array.isArray(node.children) && node.children.length > 0) {
+            flattenOutline(node.children, target);
+          }
+        }
+        return target;
+      }
+
+      function renderOutline() {
+        const tree = $.ui.fancytree.getTree('#outline');
+        if (tree) {
+          tree.destroy();
+        }
+
+        const source = buildTreeSource(buildOutline(doc.blocks));
+        $('#outline').fancytree({
+          clickFolderMode: 1,
+          source,
+          click(event, data) {
+            if (data.node && data.node.data && data.node.data.placeholder === true) {
+              return false;
+            }
+            if (data.targetType !== 'expander') {
+              return;
+            }
+            event.preventDefault();
+            toggleCollapsed(data.node.key);
+            return false;
+          }
+        });
+      }
+
+      function applyCollapse() {
+        const domBlocks = Array.from(document.querySelectorAll('#editorjs .ce-block'));
+        for (const domBlock of domBlocks) {
+          domBlock.style.display = '';
+          domBlock.classList.remove('collapsed-heading');
+        }
+
+        const ranges = flattenOutline(buildOutline(doc.blocks));
+        for (const node of ranges) {
+          const heading = doc.blocks[node.data.startIndex];
+          if (!heading || !heading.data || heading.data.collapsed !== true) {
+            continue;
+          }
+
+          if (domBlocks[node.data.startIndex]) {
+            domBlocks[node.data.startIndex].classList.add('collapsed-heading');
+          }
+
+          for (let index = node.data.startIndex + 1; index <= node.data.endIndex; index += 1) {
+            if (domBlocks[index]) {
+              domBlocks[index].style.display = 'none';
+            }
+          }
+        }
+      }
+
+      function toggleCollapsed(key) {
+        for (const block of doc.blocks) {
+          if (!isHeadingBlock(block) || !block.data || block.data._id !== key) {
+            continue;
+          }
+          block.data.collapsed = !(block.data.collapsed === true);
+          break;
+        }
+        renderOutline();
+        applyCollapse();
+      }
 
       function setStatus(text) {
         statusElement.textContent = `Status: ${text}`;
@@ -133,7 +388,11 @@
 
         try {
           const parsed = JSON.parse(response.data || '{}');
-          await editor.render(normalizeEditorData(parsed));
+          const normalized = normalizeEditorData(parsed);
+          setDocFromBlocks(normalized.blocks);
+          await editor.render({ blocks: doc.blocks });
+          renderOutline();
+          applyCollapse();
         } catch (error) {
           setStatus(`Open-Render fehlgeschlagen: ${String(error)}`);
         }
@@ -144,8 +403,8 @@
           setStatus('Review Mode aktiv: Content-Änderung gesperrt');
           return;
         }
-        const data = await getEditorData();
-        const response = await window.pywebview.api.save_file(data);
+        await syncDocFromEditor();
+        const response = await window.pywebview.api.save_file({ blocks: doc.blocks });
         setStatus(response.status || 'Save ohne Status');
       }
 
@@ -154,8 +413,8 @@
           setStatus('Review Mode aktiv: Content-Änderung gesperrt');
           return;
         }
-        const data = await getEditorData();
-        const response = await window.pywebview.api.save_file_as(data);
+        await syncDocFromEditor();
+        const response = await window.pywebview.api.save_file_as({ blocks: doc.blocks });
         setStatus(response.status || 'Save As ohne Status');
       }
 
@@ -201,11 +460,12 @@
           return;
         }
 
-        const current = normalizeEditorData(await getEditorData());
-        const merged = {
-          blocks: [...current.blocks, ...cloneBlocks(snippet.blocks)]
-        };
-        await editor.render(merged);
+        await syncDocFromEditor();
+        doc.blocks = [...doc.blocks, ...cloneBlocks(snippet.blocks)];
+        ensureHeadingMetadata(doc.blocks);
+        await editor.render({ blocks: doc.blocks });
+        renderOutline();
+        applyCollapse();
         setStatus(`Snippet eingefügt: ${snippet.name}`);
       }
 
@@ -220,20 +480,19 @@
           return;
         }
 
-        const current = normalizeEditorData(await getEditorData());
-        const merged = {
-          blocks: [
-            ...current.blocks,
-            {
-              type: 'image',
-              data: {
-                url: response.url
-              }
+        await syncDocFromEditor();
+        doc.blocks = [
+          ...doc.blocks,
+          {
+            type: 'image',
+            data: {
+              url: response.url
             }
-          ]
-        };
-
-        await editor.render(merged);
+          }
+        ];
+        await editor.render({ blocks: doc.blocks });
+        renderOutline();
+        applyCollapse();
       }
 
       function setReviewUi() {
@@ -250,9 +509,11 @@
       }
 
       async function toggleReviewMode() {
-        const current = normalizeEditorData(await getEditorData());
+        await syncDocFromEditor();
         reviewMode = !reviewMode;
-        await initEditor(current, reviewMode);
+        await initEditor({ blocks: doc.blocks }, reviewMode);
+        renderOutline();
+        applyCollapse();
         setReviewUi();
         setStatus(reviewMode ? 'Review Mode aktiv' : 'Review Mode deaktiviert');
       }
@@ -276,8 +537,7 @@
           return;
         }
 
-        const data = normalizeEditorData(await getEditorData());
-        const block = data.blocks[index];
+        const block = doc.blocks[index];
         if (!block || typeof block !== 'object') {
           return;
         }
@@ -309,10 +569,13 @@
       }
 
       async function onReady() {
-        await initEditor(emptyDocument, false);
+        setDocFromBlocks(emptyDocument.blocks);
+        await initEditor({ blocks: doc.blocks }, false);
         await loadSnippets();
         await loadReviewComments();
         bindUi();
+        renderOutline();
+        applyCollapse();
         setReviewUi();
         callPing();
         setStatus('bereit');

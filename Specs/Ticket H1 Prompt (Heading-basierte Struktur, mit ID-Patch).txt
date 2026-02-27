@@ -1,0 +1,44 @@
+Du bist mein Coding-Agent in VS Code. Arbeite strikt ticket-basiert.
+Keine Extras. Keine Refactors außerhalb des Tickets.
+Ziel ist ein MVP, das stabil ist.
+
+TICKET H1 — FancyTree Outline + Collapse (Heading-basierte Hierarchie)
+
+Kontext:
+- Wahrheit ist doc.blocks (Editor.js JSON).
+- Hierarchie wird aus Heading-Blocks abgeleitet (type: 'header' oder 'heading' je nach Tool).
+- Jeder Heading-Block muss eine stabile UUID in block.data._id haben.
+  Falls _id fehlt, generiere ihn beim Laden automatisch und speichere ihn ins doc.
+
+Anforderungen:
+1) Implementiere buildOutline(blocks):
+   - Scanne blocks[] und finde alle Heading-Blocks.
+   - Der Heading-Level (z.B. data.level) definiert die Hierarchie (1..6).
+   - Erzeuge einen Baum via Stack-Algorithmus.
+   - Für jeden Knoten berechne startIndex und endIndex:
+     endIndex ist der Index vor dem nächsten Heading mit level <= current.level, sonst Ende Dokument.
+   - Node key = heading.data._id
+   - Node title = heading.data.text (oder title)
+   - Node expanded = !heading.data.collapsed (default true)
+
+2) Rendere FancyTree links neben Editor:
+   - Node.data enthält {startIndex, endIndex, level, key}
+   - Click auf Node toggelt collapsed:
+     - Schreibe heading.data.collapsed true/false in doc.blocks.
+     - Rufe applyCollapse().
+
+3) applyCollapse():
+   - Selektiere alle Editor.js Block-DOM-Elemente in Reihenfolge ('.ce-block' oder passender Selector).
+   - Für jeden collapsed Heading: verstecke DOM-Blocks im Range (startIndex+1 .. endIndex).
+   - Der Heading-Block selbst bleibt sichtbar.
+   - Optional: Setze eine CSS-Klasse auf den Heading-Block (collapsed badge).
+
+4) Persistenz:
+   - Beim Save wird doc.blocks inkl. heading.data._id und heading.data.collapsed gespeichert.
+   - Beim Reload bleibt Collapse Zustand erhalten.
+
+Done-Kriterien:
+- FancyTree zeigt korrekte Outline-Hierarchie.
+- Collapse/Expand funktioniert zuverlässig.
+- Save + Reload erhält collapsed Zustand.
+- Keine Editor.js Re-Initialisierung beim Collapse (nur DOM hide/show).

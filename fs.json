@@ -1,3 +1,164 @@
 {
-  "hello": "fs - es klappt"
+  "blocks": [
+    {
+      "type": "header",
+      "data": {
+        "text": "Functional specification",
+        "level": 1,
+        "_id": "37dfb35c-9eff-4351-bfeb-b70e9558e4cf",
+        "collapsed": false
+      }
+    },
+    {
+      "type": "paragraph",
+      "data": {
+        "text": "Customer: FBC2"
+      }
+    },
+    {
+      "type": "paragraph",
+      "data": {
+        "text": "Edinburgh / UK"
+      }
+    },
+    {
+      "type": "paragraph",
+      "data": {
+        "text": "Order Confirmation: 0815<br>BOM: 7000001256"
+      }
+    },
+    {
+      "type": "image",
+      "data": {
+        "url": "file:///D:/WORK/HO/Medienplan_14/Funktionsbeschreibung/pyWebView/ui/assets/cea7b199a22b4dd89d4be6b459bdde57.png",
+        "caption": "Overview",
+        "withBorder": false,
+        "withBackground": false,
+        "stretched": false
+      }
+    },
+    {
+      "type": "paragraph",
+      "data": {
+        "text": "This document is the Functional Specification (FS) for the scope of the project.<br>It is based on the piping and instrumentation diagram.<br>It defines how the projected process equipment complies with the requirements for the system."
+      }
+    },
+    {
+      "type": "header",
+      "data": {
+        "text": "Document",
+        "level": 2,
+        "_id": "269a52a0-1fe3-4979-ba55-24008b85eb8f",
+        "collapsed": false
+      }
+    },
+    {
+      "type": "paragraph",
+      "data": {
+        "text": "Document"
+      }
+    },
+    {
+      "type": "header",
+      "data": {
+        "text": "Line",
+        "level": 2,
+        "_id": "03ea770c-846f-4d15-91c7-abf262d831b8",
+        "collapsed": false
+      }
+    },
+    {
+      "type": "paragraph",
+      "data": {
+        "text": "Line"
+      }
+    },
+    {
+      "type": "header",
+      "data": {
+        "text": "Machines",
+        "level": 2,
+        "_id": "d739844e-9b23-4575-9a6e-613d04d06dc2",
+        "collapsed": false
+      }
+    },
+    {
+      "type": "paragraph",
+      "data": {
+        "text": "Machine 1"
+      }
+    },
+    {
+      "type": "header",
+      "data": {
+        "text": "Function groups",
+        "level": 3,
+        "_id": "c13789aa-59e8-4a09-9c87-283943843ae5",
+        "collapsed": false
+      }
+    },
+    {
+      "type": "header",
+      "data": {
+        "text": "FG1",
+        "level": 4,
+        "_id": "289381ad-0335-4e65-96cd-f97c9b6e1cdb",
+        "collapsed": false
+      }
+    },
+    {
+      "type": "paragraph",
+      "data": {
+        "text": "FG1"
+      }
+    },
+    {
+      "type": "header",
+      "data": {
+        "text": "FG2",
+        "level": 4,
+        "_id": "9b7a62b6-ec82-4d33-b9ed-d87782b71cb0",
+        "collapsed": false
+      }
+    },
+    {
+      "type": "paragraph",
+      "data": {
+        "text": "FG2"
+      }
+    },
+    {
+      "type": "header",
+      "data": {
+        "text": "Machine 2",
+        "level": 2,
+        "_id": "4bd611ba-a013-405e-b7f4-938ad34176a7",
+        "collapsed": false
+      }
+    },
+    {
+      "type": "paragraph",
+      "data": {
+        "text": "Machine 2"
+      }
+    },
+    {
+      "type": "paragraph",
+      "data": {
+        "text": "Machine 2"
+      }
+    },
+    {
+      "type": "paragraph",
+      "data": {
+        "text": "Machine 2"
+      }
+    },
+    {
+      "type": "paragraph",
+      "data": {
+        "text": "<br>"
+      }
+    }
+  ]
 }
