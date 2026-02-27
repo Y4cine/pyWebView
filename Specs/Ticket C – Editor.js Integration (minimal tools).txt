@@ -1,0 +1,10 @@
+TICKET C: Editor.js Integration
+
+Ziel:
+- Editor.js initialisieren in <div id="editorjs">
+- On Save: editor.save() -> send to Python save_file
+
+Done:
+- Neue Datei: leere blocks
+- Öffnen: blocks erscheinen
+- Speichern: JSON korrekt

@@ -1,0 +1,10 @@
+TICKET E: Insert Image -> assets/
+
+Ziel:
+- UI: "Add image" -> Python pick_file()
+- Python kopiert nach ./assets/<unique>
+- Editor erhält relative URL 'assets/<file>'
+
+Done:
+- Bild erscheint inline
+- Nach Save/Open bleibt es erhalten

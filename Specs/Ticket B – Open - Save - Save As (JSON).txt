@@ -1,0 +1,10 @@
+TICKET B: Open/Save/SaveAs für fs.json
+
+Ziel:
+- Python API: open_file(), save_file(data), save_file_as(data)
+- current_path wird in Python gehalten
+- Renderer hat Buttons Open/Save/SaveAs + Statusanzeige
+
+Done:
+- Open lädt JSON und rendert es
+- Save überschreibt current file, SaveAs fragt Pfad

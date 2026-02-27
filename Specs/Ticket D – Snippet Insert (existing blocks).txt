@@ -1,0 +1,9 @@
+TICKET D: Insert Snippet
+
+Ziel:
+- Python list_snippets() liest /snippets/*.json (name + blocks)
+- UI: Auswahl + Insert
+- Insert fügt blocks in Editor ein (am Ende reicht)
+
+Done:
+- Snippet sichtbar und wiederholbar einfügbar

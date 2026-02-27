@@ -1,0 +1,9 @@
+TICKET F: Review Mode
+
+Ziel:
+- Toggle Review Mode
+- Klick auf Block -> Kommentar hinzufügen
+- Kommentare werden in review.json gespeichert (blockId -> list)
+
+Done:
+- Reviewer kann kommentieren ohne Content zu ändern

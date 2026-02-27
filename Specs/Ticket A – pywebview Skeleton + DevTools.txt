@@ -1,0 +1,10 @@
+TICKET A: pywebview App Skeleton
+
+Ziel:
+- Python startet pywebview window
+- lädt lokale index.html (aus /ui/)
+- debug/devtools aktivierbar über Flag
+
+Done:
+- App startet, zeigt "Hello FS"
+- JS kann window.pywebview.api.ping() aufrufen -> "pong"

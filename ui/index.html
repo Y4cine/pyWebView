@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>pyWebView Skeleton</title>
+  </head>
+  <body>
+    <h1>Hello FS</h1>
+    <p id="ping-result">warte auf ping ...</p>
+
+    <div>
+      <button id="open-btn" type="button">Open</button>
+      <button id="save-btn" type="button">Save</button>
+      <button id="save-as-btn" type="button">Save As</button>
+    </div>
+
+    <p id="status">Status: bereit</p>
+    <textarea id="json-editor" rows="18" cols="80">{
+  "hello": "fs"
+}</textarea>
+
+    <script>
+      const pingResultElement = document.getElementById('ping-result');
+      const statusElement = document.getElementById('status');
+      const editorElement = document.getElementById('json-editor');
+
+      function setStatus(text) {
+        statusElement.textContent = `Status: ${text}`;
+      }
+
+      async function callPing() {
+        try {
+          const result = await window.pywebview.api.ping();
+          pingResultElement.textContent = result;
+        } catch (error) {
+          pingResultElement.textContent = String(error);
+        }
+      }
+
+      async function openFile() {
+        const response = await window.pywebview.api.open_file();
+        setStatus(response.status || 'Open ohne Status');
+        if (response.ok) {
+          editorElement.value = response.data || '';
+        }
+      }
+
+      async function saveFile() {
+        const response = await window.pywebview.api.save_file(editorElement.value);
+        setStatus(response.status || 'Save ohne Status');
+      }
+
+      async function saveFileAs() {
+        const response = await window.pywebview.api.save_file_as(editorElement.value);
+        setStatus(response.status || 'Save As ohne Status');
+      }
+
+      function bindUi() {
+        document.getElementById('open-btn').addEventListener('click', openFile);
+        document.getElementById('save-btn').addEventListener('click', saveFile);
+        document.getElementById('save-as-btn').addEventListener('click', saveFileAs);
+      }
+
+      function onReady() {
+        bindUi();
+        callPing();
+        setStatus('bereit');
+      }
+
+      window.addEventListener('pywebviewready', onReady);
+    </script>
+  </body>
+</html>

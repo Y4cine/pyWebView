@@ -1,0 +1,123 @@
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+import webview
+
+
+class Api:
+    def __init__(self) -> None:
+        self.current_path: str | None = None
+        self.window: webview.Window | None = None
+
+    def ping(self) -> str:
+        return "pong"
+
+    def _normalize_json(self, data: object) -> str:
+        if isinstance(data, str):
+            parsed = json.loads(data)
+        else:
+            parsed = data
+        return json.dumps(parsed, ensure_ascii=False, indent=2)
+
+    def open_file(self) -> dict[str, object]:
+        if self.window is None:
+            return {"ok": False, "status": "Fenster nicht bereit", "data": "", "path": ""}
+
+        selection = self.window.create_file_dialog(
+            webview.OPEN_DIALOG,
+            allow_multiple=False,
+            file_types=("JSON files (*.json)", "All files (*.*)"),
+        )
+        if not selection:
+            return {"ok": False, "status": "Open abgebrochen", "data": "", "path": self.current_path or ""}
+
+        file_path = selection[0]
+        try:
+            content = Path(file_path).read_text(encoding="utf-8")
+            normalized = self._normalize_json(content)
+            self.current_path = file_path
+            return {
+                "ok": True,
+                "status": "Datei geöffnet",
+                "data": normalized,
+                "path": file_path,
+            }
+        except Exception as exc:
+            return {
+                "ok": False,
+                "status": f"Open fehlgeschlagen: {exc}",
+                "data": "",
+                "path": self.current_path or "",
+            }
+
+    def save_file(self, data: object) -> dict[str, object]:
+        if not self.current_path:
+            return self.save_file_as(data)
+
+        try:
+            normalized = self._normalize_json(data)
+            Path(self.current_path).write_text(normalized, encoding="utf-8")
+            return {
+                "ok": True,
+                "status": "Datei gespeichert",
+                "path": self.current_path,
+            }
+        except Exception as exc:
+            return {
+                "ok": False,
+                "status": f"Save fehlgeschlagen: {exc}",
+                "path": self.current_path,
+            }
+
+    def save_file_as(self, data: object) -> dict[str, object]:
+        if self.window is None:
+            return {"ok": False, "status": "Fenster nicht bereit", "path": ""}
+
+        target = self.window.create_file_dialog(
+            webview.SAVE_DIALOG,
+            save_filename="fs.json",
+            file_types=("JSON files (*.json)", "All files (*.*)"),
+        )
+        if not target:
+            return {"ok": False, "status": "Save As abgebrochen", "path": self.current_path or ""}
+
+        file_path = target[0] if isinstance(target, (list, tuple)) else target
+        try:
+            normalized = self._normalize_json(data)
+            Path(file_path).write_text(normalized, encoding="utf-8")
+            self.current_path = file_path
+            return {"ok": True, "status": "Datei gespeichert", "path": file_path}
+        except Exception as exc:
+            return {
+                "ok": False,
+                "status": f"Save As fehlgeschlagen: {exc}",
+                "path": self.current_path or "",
+            }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="pywebview skeleton app")
+    parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="Enable pywebview debug mode and DevTools",
+    )
+    args = parser.parse_args()
+
+    ui_file = Path(__file__).parent / "ui" / "index.html"
+
+    api = Api()
+    window = webview.create_window(
+        "pyWebView Skeleton",
+        url=ui_file.resolve().as_uri(),
+        js_api=api,
+    )
+    api.window = window
+    webview.start(debug=args.debug)
+
+
+if __name__ == "__main__":
+    main()
